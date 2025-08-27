@@ -1,41 +1,26 @@
-# Start with the latest Alpine
+# Stage 1: Base image with JDK and Gradle
 FROM alpine:latest
 
-# Install required packages
-RUN apk update && apk add --no-cache \
-    bash \
-    curl \
-    unzip \
-    git \
-    libc6-compat \
-    openjdk11-jre # Temporary JRE for bootstrapping if needed
+# Install required tools
+RUN apk add --no-cache bash unzip libc6-compat
 
-# Set environment variables
-ENV JAVA_VERSION=23 \
-    GRADLE_VERSION=8.12 \
-    JAVA_HOME=/opt/java/openjdk \
-    PATH=$JAVA_HOME/bin:/opt/gradle/bin:$PATH
+# Environment setup
+ENV JAVA_HOME=/opt/java/openjdk
+ENV GRADLE_HOME=/opt/gradle
+ENV PATH=$JAVA_HOME/bin:$GRADLE_HOME/bin:$PATH
 
-# Install Eclipse Temurin JDK 23
-RUN curl -L https://github.com/adoptium/temurin23-binaries/releases/latest/download/OpenJDK23U-jdk_x64_linux_hotspot.tar.gz \
-    | tar -xz -C /opt/java && \
-    mv /opt/java/* /opt/java/openjdk
+# Copy and extract JDK
+COPY OpenJDK21U-jdk_aarch64_linux_hotspot_21.0.8_9.tar.gz /tmp/jdk.tar.gz
+RUN mkdir -p /opt/java && \
+    tar -xzf /tmp/jdk.tar.gz -C /opt/java && \
+    mv /opt/java/* /opt/java/openjdk && \
+    rm /tmp/jdk.tar.gz
 
-# Install Gradle
-RUN curl -sSL https://services.gradle.org/distributions/gradle-${GRADLE_VERSION}-bin.zip -o gradle.zip && \
-    unzip gradle.zip -d /opt && \
-    ln -s /opt/gradle-${GRADLE_VERSION} /opt/gradle && \
-    rm gradle.zip
+# Copy and extract Gradle
+COPY gradle-8.12.1-bin.zip /tmp/gradle.zip
+RUN unzip /tmp/gradle.zip -d /opt && \
+    ln -s /opt/gradle-8.12.1 /opt/gradle && \
+    rm /tmp/gradle.zip
 
-# Create working directory
+# Set working directory for next stage
 WORKDIR /app
-COPY . .
-
-# Optional: Set permissions if needed
-RUN chmod +x gradlew
-
-# Build the project
-RUN ./gradlew build
-
-# Default command
-CMD ["java", "-jar", "build/libs/your-app.jar"]
